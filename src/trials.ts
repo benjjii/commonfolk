@@ -9,7 +9,15 @@ import {
   type Town,
 } from './model.ts'
 
-export type Outcome = Stats & { missed: number; aid: number; hunger: number }
+export type Outcome = Stats & {
+  missed: number
+  aid: number
+  hunger: number
+  requests: number
+  personal: number
+  deviations: number
+  bondTrust: number
+}
 export const measures: Record<keyof Outcome, string> = {
   wellbeing: 'Well-being (%)',
   health: 'Health (%)',
@@ -18,6 +26,10 @@ export const measures: Record<keyof Outcome, string> = {
   missed: 'Missed visits',
   aid: 'Aid given ($)',
   hunger: 'Missed meals',
+  requests: 'Requests',
+  personal: 'Personal choices',
+  deviations: 'Changed gifts',
+  bondTrust: 'Neighbor trust (%)',
 }
 export const keys = Object.keys(measures) as (keyof Outcome)[]
 export type Pair = Readonly<{ seed: number; a: Outcome; b: Outcome }>
@@ -26,7 +38,18 @@ export function run(r: Rules, days: number): Outcome {
   let t: Town = start(r.seed)
   for (let i = 0; i < days * count; i++) t = advance(t, r).town
   const { needs, visits, aid, meals } = t.totals
-  return { ...stats(t), missed: needs - visits, aid, hunger: t.tick - meals }
+  return {
+    ...stats(t),
+    missed: needs - visits,
+    aid,
+    hunger: t.tick - meals,
+    requests: t.totals.requests,
+    personal: t.totals.personalChoices,
+    deviations: t.totals.deviations,
+    bondTrust: average(
+      t.people.map((p) => average(p.mind.ties.filter((_, i) => i !== p.id).map((b) => b.trust))),
+    ),
+  }
 }
 export function pair(p: Plan, i: number): Pair {
   const seed: number = p.a.seed + i
@@ -45,6 +68,7 @@ export function csv(p: Plan, rows: readonly Pair[]): string {
     'days',
     'arm',
     'ethic',
+    'adherence',
     'reserve',
     'gift',
     'memory',
@@ -63,6 +87,7 @@ export function csv(p: Plan, rows: readonly Pair[]): string {
           p.days,
           k,
           ethic,
+          p[k].adherence,
           reserve,
           gift,
           memory,

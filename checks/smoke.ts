@@ -1,3 +1,6 @@
+import { audit } from '../src/export.ts'
+import { capacity, mindVector, profiles } from '../src/mind.ts'
+import { verify } from '../src/validation.ts'
 import { strict as assert } from 'node:assert'
 import {
   advance,
@@ -37,13 +40,43 @@ for (const ethic of Object.keys(frameworks) as Ethic[]) {
     assert.equal(run(rules, 30).aid, town.totals.aid)
   }
 }
-const plan: Plan = { a: initial, b: { ...initial, care: 'Private' }, days: 30, n: 1000 }
-const same: Pair = pair({ ...plan, b: initial }, 0)
+assert.equal(profiles.length, count)
+assert.equal(new Set(profiles.map((_, id) => JSON.stringify(mindVector(id)))).size, count)
+const beginning = start(initial.seed)
+const final = replay(initial, 30 * count)
+assert(verify(initial).every((result) => result.ok))
+for (const p of final.town.people) {
+  assert(p.mind.memories.length <= capacity)
+  assert(p.mind.memories.every((m) => m.peer !== p.id))
+  assert(p.mind.ties.some((b) => b.meetings > 0))
+  p.mind.ties.forEach((link, j) => {
+    assert.equal(link.meetings, final.town.people[j].mind.ties[p.id].meetings)
+    if (p.id === j) assert.deepEqual(link, beginning.people[j].mind.ties[j])
+    for (const score of [link.trust, link.affection, link.familiarity, link.obligation])
+      assert(score >= 0 && score <= 100)
+  })
+}
+assert(
+  final.stories.some(
+    (s) => s.decision && !s.decision.usedRule && s.decision.actual !== s.decision.prescribed,
+  ),
+)
+const exported = JSON.parse(audit(final, initial)) as {
+  decisions: readonly unknown[]
+  people: readonly { relationships: readonly unknown[] }[]
+}
+assert.equal(exported.decisions.length, final.town.totals.requests)
+assert.equal(exported.people.flatMap((p) => p.relationships).length, count * (count - 1))
+const plan: Plan = { a: { ...initial, adherence: 100 }, b: initial, n: 1000, days: 30 }
+const same: Pair = pair({ ...plan, b: plan.a }, 0)
 assert.deepEqual(same.a, same.b)
 const pairs: Pair[] = Array.from({ length: plan.n }, (_, i) => pair(plan, i))
 assert.equal(csv(plan, pairs).split('\r\n').length, 2001)
 assert.equal(new Set(pairs.map((p) => p.seed)).size, plan.n)
-assert(pairs.some((p) => p.a.missed !== p.b.missed))
+assert(
+  pairs.every((p) => p.a.personal === 0 && p.a.deviations === 0 && p.b.deviations <= p.b.personal),
+)
+assert(pairs.some((p) => p.b.deviations > 0 && p.a.aid !== p.b.aid))
 for (const key of keys) {
   const summary = estimate(pairs, key)
   assert(summary.every(Number.isFinite))

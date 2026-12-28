@@ -1,0 +1,121 @@
+import { profiles, recall, type Bond, type Episode } from './mind.ts'
+import type { Person, Rules } from './model.ts'
+
+export type Request = Readonly<{
+  cash: number
+  need: number
+  sick: boolean
+  trust: number
+  favors: number
+}>
+/** A remembered gift relaxes the reserve up to the selected percentage. */
+export function protectedCash(r: Rules, favors: number): number {
+  return Math.ceil(r.reserve * (1 - (r.memory / 100) * Math.min(1, favors)))
+}
+export function offer(r: Rules, q: Request): number {
+  if (q.need === 0) return 0
+  const reserve: number = protectedCash(r, q.favors)
+  const amount: number = Math.max(0, Math.min(q.cash - reserve, q.need, r.gift))
+  switch (r.ethic) {
+    case 'Utilitarianism': {
+      const relief: number = ((q.sick ? 1.6 : 1) * amount) / q.need
+      const burden: number = (amount / Math.max(1, q.cash)) * (1.5 - q.trust / 100)
+      return relief > burden ? amount : 0
+    }
+    case 'Kantian ethics':
+      return amount === q.need ? amount : 0
+    case 'Biblical stewardship':
+      return amount
+    case 'Self-interest':
+      return q.favors > 0 || (q.cash >= 4 * r.reserve && q.trust >= 70) ? amount : 0
+  }
+}
+
+export type Decision = Readonly<{
+  before: Readonly<{
+    cash: number
+    health: number
+    trust: number
+    relationship: Bond
+    illness: boolean
+  }>
+  prescribed: number
+  actual: number
+  personal: number
+  usedRule: boolean
+  chance: number
+  draw: number
+  adherence: number
+  pick: number
+  need: number
+  ceiling: number
+  reasons: Readonly<Record<string, number>>
+  recalled: readonly Episode[]
+}>
+/** The rule and the personal response see the same pre-transfer balance and request. */
+export function decide(
+  r: Rules,
+  donor: Person,
+  peer: number,
+  tick: number,
+  need: number,
+  sick: boolean,
+  pick: number,
+  draw: number,
+): Decision {
+  const profile = profiles[donor.id]
+  const tie = donor.mind.ties[peer]
+  const prescribed = offer(r, {
+    cash: donor.cash,
+    trust: donor.trust,
+    favors: tie.received,
+    need,
+    sick,
+  })
+  const recalled = recall(donor.mind, tick, peer)
+  const [, , , agreeable, anxiety] = profile.traits
+  const shortage = Math.max(0, 1 - donor.cash / profile.target)
+  const reasons = {
+    'Starting tendency': 38,
+    Agreeableness: Math.round((agreeable - 50) * 0.42),
+    'Trust and affection': Math.round((tie.trust + tie.affection - 100) * 0.24),
+    'Sense of obligation': Math.round(tie.obligation * 0.31),
+    'Recalled experiences': recalled.reduce((n, m) => n + m.impact * (m.peer === peer ? 9 : 2), 0),
+    Illness: sick ? 18 : 0,
+    'Savings goal': -Math.round(
+      shortage * (profile.traits[1] * 0.18 + anxiety * 0.13 + profile.dependents * 2),
+    ),
+    'Personal health': -Math.round((100 - donor.health) * 0.12),
+  }
+  const chance = Math.min(
+    98,
+    Math.max(
+      2,
+      Object.values(reasons).reduce((s, n) => s + n, 0),
+    ),
+  )
+  const ceiling = Math.min(need, r.gift, donor.cash)
+  const personal = draw * 100 < chance ? ceiling : 0
+  const usedRule = pick * 100 < r.adherence
+  return {
+    before: {
+      cash: donor.cash,
+      health: donor.health,
+      trust: donor.trust,
+      relationship: tie,
+      illness: sick,
+    },
+    prescribed,
+    personal,
+    actual: usedRule ? prescribed : personal,
+    usedRule,
+    chance,
+    draw,
+    pick,
+    need,
+    adherence: r.adherence,
+    ceiling,
+    reasons,
+    recalled,
+  }
+}

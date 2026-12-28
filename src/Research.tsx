@@ -1,9 +1,13 @@
+import { download } from './export'
+import three from '../node_modules/three/LICENSE?raw'
+import { verify } from './validation'
+import { offer, type Request } from './decision'
 import inter from '../node_modules/@fontsource-variable/inter/LICENSE?raw'
 import lucide from '../node_modules/lucide-react/LICENSE?raw'
 import react from '../node_modules/react/LICENSE?raw'
 import { useRef, useState, type ReactElement } from 'react'
 import { ArrowRight, Download, Play } from 'lucide-react'
-import { frameworks, offer, preset, type Ethic, type Rules, type Request } from './model'
+import { frameworks, preset, type Ethic, type Rules } from './model'
 import { type Plan, type Pair, csv, estimate, keys, measures, pair } from './trials'
 
 type Editor = { rules: Rules; save: (r: Rules) => void }
@@ -59,6 +63,22 @@ function Policy({ rules: r, save }: Editor): ReactElement {
     </>
   )
 }
+function Adherence({ rules, save }: Editor): ReactElement {
+  return (
+    <label className="slider">
+      <span>
+        Rule adherence<b>{rules.adherence}%</b>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={rules.adherence}
+        onChange={(e) => save({ ...rules, adherence: +e.target.value })}
+      />
+    </label>
+  )
+}
 function Seed({ rules, save }: Editor): ReactElement {
   return (
     <label className="seed">
@@ -92,6 +112,11 @@ export function RulesEditor({
         assistance settings.
       </p>
       <Policy rules={draft} save={edit} />
+      <Adherence rules={draft} save={edit} />
+      <p className="explain">
+        At 100% every request follows the rule. At lower values, some requests use personal
+        judgment.
+      </p>
       <Seed rules={draft} save={edit} />
       <p>Applying rules clears this run and pauses at Day 1.</p>
       <div className="row">
@@ -102,14 +127,6 @@ export function RulesEditor({
       </div>
     </form>
   )
-}
-function download(p: Plan, rows: readonly Pair[]): void {
-  const link = document.createElement('a')
-  const url: string = URL.createObjectURL(new Blob([csv(p, rows)], { type: 'text/csv' }))
-  link.href = url
-  link.download = 'willowbrook-' + p.a.seed + '-' + p.n + '-pairs.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 function Results({
   plan,
@@ -124,7 +141,16 @@ function Results({
     <section className="card results">
       <div className="row">
         <h2>Paired results</h2>
-        <button type="button" className="secondary end" onClick={() => download(plan, rows)}>
+        <button
+          type="button"
+          className="secondary end"
+          onClick={() =>
+            download(
+              'willowbrook-' + plan.a.seed + '-' + plan.n + '-pairs.csv',
+              new Blob([csv(plan, rows)], { type: 'text/csv' }),
+            )
+          }
+        >
           <Download />
           CSV
         </button>
@@ -163,9 +189,11 @@ function Results({
         </table>
       </div>
       <p>
-        Rows show means across towns. Visits, aid and meals are town totals over the run. Other
-        measures use the final snapshot. The approximate paired 95% interval measures variation
-        across seeds only. Model assumptions can introduce larger errors.
+        Each row is the mean across towns. Counts and aid are totals per run. Changed gifts count
+        decisions that differed from the rule. Neighbor trust averages all 132 directed
+        relationships. Percentages and savings are measured at the end. The approximate paired 95%
+        interval measures variation across seeds only. Model assumptions can introduce larger
+        errors.
       </p>
       <div className="row">
         {(['a', 'b'] as const).map((k) => (
@@ -183,7 +211,12 @@ function Results({
   )
 }
 function comparison(a: Rules): Plan {
-  return { a, b: { ...a, care: a.care === 'Public' ? 'Private' : 'Public' }, n: 100, days: 30 }
+  return {
+    a: { ...a, adherence: 100 },
+    b: { ...a, adherence: a.adherence === 100 ? 75 : a.adherence },
+    n: 100,
+    days: 30,
+  }
 }
 export function Experiments({
   rules,
@@ -194,6 +227,7 @@ export function Experiments({
   load: Editor['save']
   busy: (b: boolean) => void
 }): ReactElement {
+  const [separate, split] = useState(false)
   const [plan, edit] = useState<Plan>(() => comparison(rules))
   const [rows, show] = useState<readonly Pair[]>([])
   const [done, setDone] = useState<number | null>(null)
@@ -230,7 +264,8 @@ export function Experiments({
     <div className="research">
       <h1>Experiments</h1>
       <p>
-        Compare two rulesets with the same residents and random draws. Each pair starts on Day 1.
+        Each pair starts with the same twelve minds and random draws. Change adherence to test what
+        happens when residents sometimes use personal judgment.
       </p>
       <form
         onSubmit={(e) => {
@@ -242,18 +277,66 @@ export function Experiments({
           <button
             type="button"
             className="secondary sync"
-            onClick={() => update(comparison(rules))}
+            onClick={() => {
+              split(false)
+              update(comparison(rules))
+            }}
           >
-            Use current town and compare healthcare
+            Use current town rules
           </button>
-          <div className="columns">
-            {(['a', 'b'] as const).map((k) => (
-              <section key={k} className="card">
-                <h2>Scenario {k.toUpperCase()}</h2>
-                <Policy rules={plan[k]} save={(r) => update({ ...plan, [k]: r })} />
+          <button
+            type="button"
+            className="secondary sync end"
+            onClick={() => {
+              if (separate) update(comparison(plan.a))
+              split(!separate)
+            }}
+          >
+            {separate ? 'Link rules for adherence test' : 'Edit scenarios separately'}
+          </button>
+          {separate ? (
+            <div className="columns">
+              {(['a', 'b'] as const).map((k) => (
+                <section className="card" key={k}>
+                  <h2>Scenario {k.toUpperCase()}</h2>
+                  <Policy rules={plan[k]} save={(r) => update({ ...plan, [k]: r })} />
+                  <Adherence rules={plan[k]} save={(r) => update({ ...plan, [k]: r })} />
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="columns">
+              <section className="card">
+                <h2>Shared town rules</h2>
+                <Policy
+                  rules={plan.a}
+                  save={(a) => update({ ...plan, a, b: { ...a, adherence: plan.b.adherence } })}
+                />
               </section>
-            ))}
-          </div>
+              <section className="card compare">
+                <h2>A · Perfect adherence</h2>
+                <p>All requests use the selected ethical rule.</p>
+                <div className="bar">
+                  <i style={{ width: '100%' }} />
+                </div>
+                <div className="barLabel">100% rule</div>
+                <h2>B · Imperfect adherence</h2>
+                <p>Each request gets a fresh draw. Personal choices can agree with the rule.</p>
+                <div className="bar">
+                  <i style={{ width: plan.b.adherence + '%' }} />
+                </div>
+                <div className="barLabel">
+                  {plan.b.adherence}% rule <span>{100 - plan.b.adherence}% personal</span>
+                </div>
+                <Adherence rules={plan.b} save={(b) => update({ ...plan, b })} />
+                <p>
+                  {plan.b.adherence === 100
+                    ? 'Both scenarios are identical. Use this as a control.'
+                    : 'Only the chance of using the rule changes. Later events can diverge as residents react to earlier choices.'}
+                </p>
+              </section>
+            </div>
+          )}
           <div className="settings">
             <Seed rules={plan.a} save={(a) => update({ ...plan, a })} />
             <label>
@@ -300,20 +383,41 @@ const questions: readonly Request[] = [
   { cash: 32, need: 15, sick: true, trust: 60, favors: 0 },
 ]
 export function Validation({ rules }: Pick<Editor, 'rules'>): ReactElement {
+  const [checks, check] = useState<ReturnType<typeof verify>>([])
   const [values, setValues] = useState<string[]>(questions.map(() => ''))
   return (
     <div className="research validation">
       <h1>Validation</h1>
+      <section className="card">
+        <h2>Model checks</h2>
+        <p>
+          Exercise 30 days of {rules.ethic.toLowerCase()} with seed {rules.seed}. These tests check
+          the simulation’s implementation. Human behavior requires independent observations.
+        </p>
+        <button className="primary" onClick={() => check(verify(rules))}>
+          Run five checks
+        </button>
+        {checks.map((c) => (
+          <div key={c.name} className="checkRow">
+            <b>{c.ok ? 'Pass' : 'Review'}</b>
+            <div>
+              {c.name}
+              <p>{c.detail}</p>
+            </div>
+          </div>
+        ))}
+      </section>
       <p>
         Would people make the same gifts as the model? Test one decision at a time with anonymous
         responses from a separate group.
       </p>
       <section className="card">
-        <h2>Neighbor assistance · {rules.ethic}</h2>
+        <h2>Perfect adherence · {rules.ethic}</h2>
         <p>
-          Ask each person to act under the selected principle, with trust at 60 out of 100. Ask how
-          many whole dollars they would give, from zero to the shortfall. Keep the model answer
-          hidden. Enter the mean gift for each prompt below.
+          These prompts evaluate the prescribed gift at 100% adherence. Ask each person to act under
+          the selected principle, with trust at 60 out of 100. Ask how many whole dollars they would
+          give, from zero to the shortfall. Keep the model answer hidden. Enter the mean gift for
+          each prompt below.
         </p>
         {questions.map((q, i) => {
           const predicted: number = offer(rules, q)
@@ -391,18 +495,35 @@ export function Guide(): ReactElement {
         priority over food.
       </p>
       <p>
-        When cash runs short, one random neighbor decides whether to give. Past help can lower the
-        savings they protect. A successful gift increases trust, a refusal lowers it. The four
-        frameworks model narrow interpretations of generosity. Prices and wages are external,
-        occupations are illustrative and walking distances do not affect decisions.
+        When cash runs short, the resident asks one neighbor. Trust, affection and familiarity make
+        a meeting more likely. Openness promotes wider contact, and extraversion increases
+        conversation. Past help can lower the savings they protect. A successful gift increases
+        trust, a refusal lowers it. The four frameworks model narrow interpretations of generosity.
+        Prices and wages are external, occupations are illustrative and walking distances do not
+        affect decisions.
+      </p>
+      <h3>Rule or personal judgment</h3>
+      <p>
+        The adherence slider sets the probability of following the prescribed gift. Otherwise, a
+        second draw uses a hand-written willingness score. Agreeableness, the relationship, recent
+        experiences, illness and obligations can increase it. Savings pressure, conscientiousness,
+        anxiety and household needs can lower it. The personal gift is zero or the smallest of cash,
+        need and the gift limit. A personal choice may match the rule.
+      </p>
+      <p>
+        These are fictional profiles and assumed weights. Age, occupation and years in town describe
+        the person. Tenure informs initial familiarity. A savings target affects choices but doesn’t
+        automatically spend funds. Chance varies by seed and is repeatable for replay. No API calls
+        or training are required.
       </p>
       <h3>Research behind the design</h3>
       <p>
         <a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noreferrer">
           Smallville
         </a>{' '}
-        explored memory, reflection and planning. Here, memory is limited to direct gifts between
-        neighbors.
+        explored memory, reflection and planning. Each resident retains up to 24 experiences. The
+        three most relevant to a request are ranked by importance, recency and the person involved.
+        Relationships also keep longer-term counts of help.
       </p>
       <p>
         The{' '}
@@ -425,7 +546,7 @@ export function Guide(): ReactElement {
       </p>
       <details>
         <summary>Third-party licenses</summary>
-        <pre>{[react, lucide, inter].join('\n')}</pre>
+        <pre>{[react, lucide, inter, three].join('\n')}</pre>
       </details>
     </>
   )

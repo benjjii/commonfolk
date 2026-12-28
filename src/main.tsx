@@ -1,3 +1,4 @@
+import { audit, download } from './export'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -16,6 +17,7 @@ import {
   ListFilter,
   Info,
   History,
+  Download,
 } from 'lucide-react'
 import {
   count,
@@ -35,9 +37,11 @@ import {
   type Stats,
   type Story,
 } from './model'
-import { Avatar, Village } from './Town'
+import { Avatar, Village, Portraits } from './Town'
 import { Experiments, Guide, RulesEditor, Validation } from './Research'
+import { Inspector, DecisionTrace } from './Inspector'
 import './style.css'
+import './inspector.css'
 
 const nav = ['Simulation', 'Experiments', 'Validation'] as const
 type Page = (typeof nav)[number]
@@ -129,17 +133,8 @@ function Feed({
     </section>
   )
 }
-function Detail({
-  item,
-  scene,
-  open,
-}: {
-  item: Story | number
-  scene: Scene
-  open: Open
-}): ReactElement {
-  const id: number = typeof item === 'number' ? item : item.subject
-  const p = scene.town.people[id]
+function Detail({ item, open }: { item: Story; open: Open }): ReactElement {
+  const id: number = item.subject
   return (
     <>
       <div className="identity row">
@@ -149,70 +144,26 @@ function Detail({
           {jobs[id]}
         </div>
       </div>
-      {typeof item === 'number' ? (
-        <>
-          <div className="facts">
-            <span>
-              Health <b>{p.health}%</b>
-            </span>
-            <span>
-              Trust <b>{p.trust}%</b>
-            </span>
-            <span>
-              Savings <b>${p.cash}</b>
-            </span>
-            <span>
-              Base wage <b>${p.wage}</b>
-            </span>
+      <h3>
+        Day {day(item.tick)} · {time(item.tick)} · {item.kind}
+      </h3>
+      {item.decision && <DecisionTrace d={item.decision} />}
+      <div className="talk">
+        <div>
+          {names[id]}　“{item.quote}”
+        </div>
+        {item.reply && (
+          <div>
+            {names[item.other]}　“{item.reply}”
           </div>
-          <h3>Remembered help</h3>
-          <p>
-            {p.favors.some(Boolean)
-              ? p.favors
-                  .map((n, i) =>
-                    n ? names[i] + ' gave help ' + n + (n === 1 ? ' time' : ' times') : '',
-                  )
-                  .filter(Boolean)
-                  .join(' · ')
-              : 'No gifts received yet.'}
-          </p>
-          <h3>Recent encounters</h3>
-          {scene.stories
-            .filter(
-              (s) =>
-                s.subject === id ||
-                (s.other === id && ['Community', 'Mutual aid'].includes(s.kind)),
-            )
-            .slice(0, 5)
-            .map((s) => (
-              <button className="encounter" key={s.tick} onClick={() => open(s)}>
-                {names[s.subject]} {s.action} <ChevronRight size={15} />
-              </button>
-            ))}
-        </>
-      ) : (
-        <>
-          <h3>
-            Day {day(item.tick)} · {time(item.tick)} · {item.kind}
-          </h3>
-          <div className="talk">
-            <div>
-              {names[id]}　“{item.quote}”
-            </div>
-            {item.reply && (
-              <div>
-                {names[item.other]}　“{item.reply}”
-              </div>
-            )}
-          </div>
-          <p>
-            {names[id]} {item.action} {item.reason}
-          </p>
-          <button className="secondary" onClick={() => open(id)}>
-            View {names[id]}’s profile <ChevronRight />
-          </button>
-        </>
-      )}
+        )}
+      </div>
+      <p>
+        {names[id]} {item.action} {item.reason}
+      </p>
+      <button className="secondary" onClick={() => open(id)}>
+        View {names[id]}’s profile <ChevronRight />
+      </button>
     </>
   )
 }
@@ -253,6 +204,7 @@ function Modal({
   )
 }
 function App(): ReactElement {
+  const [faces, setFaces] = useState<readonly string[]>([])
   const [page, setPage] = useState<Page>('Simulation')
   const [r, setRules] = useState<Rules>(initial)
   const [s, setScene] = useState<Scene>(() => replay(initial, 75))
@@ -266,7 +218,7 @@ function App(): ReactElement {
     if (!live) return
     const handle = window.setInterval(
       () => setScene((prev) => (prev.town.tick < horizon ? step(prev, r) : prev)),
-      5100 / speed,
+      6800 / speed,
     )
     return () => clearInterval(handle)
   }, [live, speed, r])
@@ -287,7 +239,7 @@ function App(): ReactElement {
   const clock: string =
     tick === horizon ? 'Day 30 · Complete' : 'Day ' + day(tick) + '　/　' + time(tick)
   return (
-    <>
+    <Portraits.Provider value={faces}>
       <header>
         <button className="brand" onClick={() => setPage('Simulation')} disabled={batch}>
           <svg viewBox="0 0 42 31" width="39" aria-hidden="true">
@@ -322,110 +274,112 @@ function App(): ReactElement {
         </div>
       </header>
       <main>
-        {page === 'Simulation' && (
-          <section className="screen">
-            <Village
-              story={s.stories[0]}
-              inspect={open}
-              detail={open}
-              running={live}
-              speed={speed}
-            />
-            <div className="title">
-              <h1>Willowbrook</h1>
-              <span>{clock}</span>
-              <label className="pick secondary" title="Change framework and start again from Day 1">
-                {r.ethic}
-                <ChevronDown />
-                <select
-                  aria-label="Ethical framework"
-                  value={r.ethic}
-                  onChange={(e) => reset({ ...r, ...preset(e.target.value as Ethic) })}
-                >
-                  {Object.keys(frameworks).map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <aside className="glass pulse">
-              <button onClick={() => open('metrics')}>
-                <h2>Town pulse</h2>
-                <Info className="end" />
-              </button>
-              <button onClick={() => open('people')}>
-                <Users />
-                Residents <b>{count}</b>
-              </button>
-              <button onClick={() => open('metrics')}>
-                <Heart />
-                Well-being <b>{Math.round(pulse.wellbeing)}%</b>
-              </button>
-              <button onClick={() => open('metrics')}>
-                <ShieldCheck />
-                Trust <b>{Math.round(pulse.trust)}%</b>
-              </button>
-            </aside>
-            <div className="controls glass row">
-              <button
-                className="run"
-                aria-label={live ? 'Pause' : 'Play'}
-                title={live ? 'Pause' : 'Play'}
-                onClick={() => {
-                  if (tick === horizon) setScene(replay(r, 0))
-                  toggle(!live)
-                }}
+        <section hidden={page !== 'Simulation'} className="screen">
+          <Village
+            setFaces={setFaces}
+            stories={s.stories}
+            inspect={open}
+            detail={open}
+            running={live}
+            speed={speed}
+          />
+          <div className="title">
+            <h1>Willowbrook</h1>
+            <span>{clock}</span>
+            <label className="pick secondary" title="Change framework and start again from Day 1">
+              {r.ethic}
+              <ChevronDown />
+              <select
+                aria-label="Ethical framework"
+                value={r.ethic}
+                onChange={(e) => reset({ ...r, ...preset(e.target.value as Ethic) })}
               >
-                {live ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-              </button>
-              <button
-                title="Step one turn"
-                disabled={tick === horizon}
-                onClick={() => {
-                  toggle(false)
-                  setScene(step(s, r))
-                }}
-              >
-                <SkipForward fill="currentColor" />
-              </button>
-              <i />
-              <div className="speeds">
-                {[1, 2, 5, 10].map((n) => (
-                  <button key={n} aria-pressed={speed === n} onClick={() => setSpeed(n)}>
-                    {n}×
-                  </button>
+                {Object.keys(frameworks).map((k) => (
+                  <option key={k}>{k}</option>
                 ))}
-              </div>
-              <i />
-              <input
-                aria-label="Simulation timeline"
-                type="range"
-                min={0}
-                max={horizon}
-                value={tick}
-                onChange={(e) => seek(+e.target.value)}
-                style={{ '--progress': (tick / horizon) * 100 + '%' } as React.CSSProperties}
-              />
-              <span>{clock.replace('　/　', ' · ')}</span>
-              <button title="Restart simulation" onClick={() => open('reset')}>
-                <RotateCcw />
-              </button>
-            </div>
-            <button
-              className="activity glass"
-              title="Activity and residents"
-              onClick={() => open('activity')}
-            >
-              <History />
-              Activity
+              </select>
+            </label>
+            <button className="adherence" title="Edit adherence" onClick={() => open('rules')}>
+              {r.adherence}% adherence
             </button>
-          </section>
-        )}
+          </div>
+          <aside className="glass pulse">
+            <button onClick={() => open('metrics')}>
+              <h2>Town pulse</h2>
+              <Info className="end" />
+            </button>
+            <button onClick={() => open('people')}>
+              <Users />
+              Residents <b>{count}</b>
+            </button>
+            <button onClick={() => open('metrics')}>
+              <Heart />
+              Well-being <b>{Math.round(pulse.wellbeing)}%</b>
+            </button>
+            <button onClick={() => open('metrics')}>
+              <ShieldCheck />
+              Trust <b>{Math.round(pulse.trust)}%</b>
+            </button>
+          </aside>
+          <div className="controls glass row">
+            <button
+              className="run"
+              aria-label={live ? 'Pause' : 'Play'}
+              title={live ? 'Pause' : 'Play'}
+              onClick={() => {
+                if (tick === horizon) setScene(replay(r, 0))
+                toggle(!live)
+              }}
+            >
+              {live ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+            </button>
+            <button
+              title="Step one turn"
+              disabled={tick === horizon}
+              onClick={() => {
+                toggle(false)
+                setScene(step(s, r))
+              }}
+            >
+              <SkipForward fill="currentColor" />
+            </button>
+            <i />
+            <div className="speeds">
+              {[1, 2, 5, 10].map((n) => (
+                <button key={n} aria-pressed={speed === n} onClick={() => setSpeed(n)}>
+                  {n}×
+                </button>
+              ))}
+            </div>
+            <i />
+            <input
+              aria-label="Simulation timeline"
+              type="range"
+              min={0}
+              max={horizon}
+              value={tick}
+              onChange={(e) => seek(+e.target.value)}
+              style={{ '--progress': (tick / horizon) * 100 + '%' } as React.CSSProperties}
+            />
+            <span>{clock.replace('　/　', ' · ')}</span>
+            <button title="Restart simulation" onClick={() => open('reset')}>
+              <RotateCcw />
+            </button>
+          </div>
+          <button
+            className="activity glass"
+            title="Activity and residents"
+            onClick={() => open('activity')}
+          >
+            <History />
+            Activity
+          </button>
+        </section>
         <div hidden={page !== 'Experiments'}>
           <Experiments rules={r} load={reset} busy={setBatch} />
         </div>
         <div hidden={page !== 'Validation'}>
-          <Validation key={r.ethic} rules={r} />
+          <Validation key={JSON.stringify(r)} rules={r} />
         </div>
       </main>
       {modal !== null && (
@@ -443,7 +397,7 @@ function App(): ReactElement {
                     : modal === 'metrics'
                       ? 'Town metrics'
                       : typeof modal === 'number'
-                        ? 'Resident'
+                        ? 'Resident inspector'
                         : 'Event details'
           }
         >
@@ -512,16 +466,40 @@ function App(): ReactElement {
                   </b>
                 </span>
                 <span>
+                  Personal choices <b>{v.personalChoices}</b>
+                </span>
+                <span>
+                  Changed gifts <b>{v.deviations}</b>
+                </span>
+                <span>
                   Clinic fund <b>${v.taxes - v.subsidy}</b>
                 </span>
               </div>
+              <p>
+                Export the twelve mind vectors, current relationships and every aid decision with
+                its original inputs.
+              </p>
+              <button
+                className="secondary"
+                onClick={() =>
+                  download(
+                    'willowbrook-' + r.seed + '-turn-' + tick + '.json',
+                    new Blob([audit(s, r)], { type: 'application/json' }),
+                  )
+                }
+              >
+                <Download />
+                Download decision log
+              </button>
             </>
+          ) : typeof modal === 'number' ? (
+            <Inspector id={modal} scene={s} rules={r} open={open} />
           ) : (
-            <Detail item={modal} scene={s} open={open} />
+            <Detail item={modal} open={open} />
           )}
         </Modal>
       )}
-    </>
+    </Portraits.Provider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

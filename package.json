@@ -1,0 +1,26 @@
+{
+  "name": "commonfolk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "check": "node --experimental-strip-types checks/smoke.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.6",
+    "lucide-react": "^0.552.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

@@ -1,3 +1,5 @@
+import { Benchmark } from './Benchmark'
+import { runGames, type Report } from './games'
 import { download } from './export'
 import three from '../node_modules/three/LICENSE?raw'
 import { verify } from './validation'
@@ -11,6 +13,18 @@ import { frameworks, preset, type Ethic, type Rules } from './model'
 import { type Plan, type Pair, csv, estimate, keys, measures, pair } from './trials'
 
 type Editor = { rules: Rules; save: (r: Rules) => void }
+function Framework({ rules: r, save }: Editor): ReactElement {
+  return (
+    <label>
+      Ethical framework
+      <select value={r.ethic} onChange={(e) => save({ ...r, ...preset(e.target.value as Ethic) })}>
+        {Object.keys(frameworks).map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
 function Policy({ rules: r, save }: Editor): ReactElement {
   const fields = [
     ['reserve', 'Savings reserve', 0, 30],
@@ -21,17 +35,7 @@ function Policy({ rules: r, save }: Editor): ReactElement {
   ] as const
   return (
     <>
-      <label>
-        Ethical framework
-        <select
-          value={r.ethic}
-          onChange={(e) => save({ ...r, ...preset(e.target.value as Ethic) })}
-        >
-          {Object.keys(frameworks).map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-      </label>
+      <Framework rules={r} save={save} />
       <p className="explain">{frameworks[r.ethic].text}</p>
       <label>
         Healthcare
@@ -383,11 +387,88 @@ const questions: readonly Request[] = [
   { cash: 32, need: 15, sick: true, trust: 60, favors: 0 },
 ]
 export function Validation({ rules }: Pick<Editor, 'rules'>): ReactElement {
-  const [checks, check] = useState<ReturnType<typeof verify>>([])
-  const [values, setValues] = useState<string[]>(questions.map(() => ''))
+  const [view, show] = useState('Behavioral games')
   return (
     <div className="research validation">
       <h1>Validation</h1>
+      <div className="row tabs validationTabs">
+        {['Behavioral games', 'Model checks & survey'].map((label) => (
+          <button
+            key={label}
+            className={view === label ? 'on' : ''}
+            aria-pressed={view === label}
+            onClick={() => show(label)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div hidden={view !== 'Behavioral games'}>
+        <Games rules={rules} />
+      </div>
+      <div hidden={view === 'Behavioral games'}>
+        <Checks rules={rules} />
+      </div>
+    </div>
+  )
+}
+
+function Games({ rules }: Pick<Editor, 'rules'>): ReactElement {
+  const [draft, edit] = useState(rules)
+  const [sessions, setSessions] = useState(100)
+  const { ethic, adherence, seed } = draft
+  const [report, setReport] = useState<Report>(() => runGames({ ethic, adherence, seed, sessions }))
+  const changed =
+    report.plan.ethic !== ethic ||
+    report.plan.adherence !== adherence ||
+    report.plan.seed !== seed ||
+    report.plan.sessions !== sessions
+  return (
+    <>
+      <p>
+        Compare Willowbrook’s twelve residents with farmers who played the same three games for
+        money in rural Colombia.
+      </p>
+      <form
+        className="settings gameSetup"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setReport(runGames({ ethic, adherence, seed, sessions }))
+        }}
+      >
+        <Framework rules={draft} save={edit} />
+        <Adherence rules={draft} save={edit} />
+        <Seed rules={draft} save={edit} />
+        <label>
+          Sessions per game
+          <input
+            type="number"
+            required
+            min={1}
+            max={1000}
+            value={Number.isNaN(sessions) ? '' : sessions}
+            onChange={(e) => setSessions(e.target.valueAsNumber)}
+          />
+        </label>
+        <button className="primary">
+          <Play /> Run games
+        </button>
+      </form>
+      {changed && (
+        <p role="status" className="explain">
+          Run the games to apply these changes. The results below still show the previous settings.
+        </p>
+      )}
+      <Benchmark report={report} />
+    </>
+  )
+}
+
+function Checks({ rules }: Pick<Editor, 'rules'>): ReactElement {
+  const [checks, check] = useState<ReturnType<typeof verify>>([])
+  const [values, setValues] = useState<string[]>(questions.map(() => ''))
+  return (
+    <div>
       <section className="card">
         <h2>Model checks</h2>
         <p>
@@ -459,7 +540,7 @@ export function Validation({ rules }: Pick<Editor, 'rules'>): ReactElement {
         <h2>What this tests</h2>
         <p>
           This compares three individual gift decisions. It cannot establish whether a whole society
-          would behave this way. No human results are included. Collect a fresh sample for each
+          would behave this way. These prompts have no study data. Collect a fresh sample for each
           framework, record its size and spread, and set aside responses before tuning the rules.
           Entries stay in this tab.
         </p>

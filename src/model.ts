@@ -100,7 +100,7 @@ export type Story = Readonly<{
 }>
 export type Turn = Readonly<{ town: Town; story: Story }>
 export const fee = 16
-function random(seed: number, tick: number, channel: number): number {
+export function random(seed: number, tick: number, channel: number): number {
   let x: number = seed ^ Math.imul(tick + 1, 0x9e3779b9) ^ Math.imul(channel + 1, 0x85ebca6b)
   x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
   x = Math.imul(x ^ (x >>> 15), 0x846ca68b)

@@ -42,6 +42,7 @@ import { Experiments, Guide, RulesEditor, Validation } from './Research'
 import { Inspector, DecisionTrace } from './Inspector'
 import './style.css'
 import './inspector.css'
+import './benchmark.css'
 
 const nav = ['Simulation', 'Experiments', 'Validation'] as const
 type Page = (typeof nav)[number]
@@ -205,7 +206,9 @@ function Modal({
 }
 function App(): ReactElement {
   const [faces, setFaces] = useState<readonly string[]>([])
-  const [page, setPage] = useState<Page>('Simulation')
+  const [page, setPage] = useState<Page>(() =>
+    location.hash === '#validation' ? 'Validation' : 'Simulation',
+  )
   const [r, setRules] = useState<Rules>(initial)
   const [s, setScene] = useState<Scene>(() => replay(initial, 75))
   const [play, toggle] = useState(true)

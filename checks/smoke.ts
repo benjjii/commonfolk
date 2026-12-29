@@ -1,4 +1,7 @@
-import { audit } from '../src/export.ts'
+import { distance } from '../src/measures.ts'
+import { runGames } from '../src/games.ts'
+import observations from '../src/observations.json' with { type: 'json' }
+import { audit, gameReport } from '../src/export.ts'
 import { capacity, mindVector, profiles } from '../src/mind.ts'
 import { verify } from '../src/validation.ts'
 import { strict as assert } from 'node:assert'
@@ -82,3 +85,68 @@ for (const key of keys) {
   assert(summary.every(Number.isFinite))
   console.info({ key, summary })
 }
+
+const lab = { ethic: initial.ethic, seed: 42, adherence: 75, sessions: 1000 }
+const games = runGames(lab)
+assert.deepEqual(runGames({ ...lab, sessions: 2 }).sessions, games.sessions.slice(0, 2))
+assert.notDeepEqual(runGames({ ...lab, sessions: 1, seed: 43 }).sessions[0], games.sessions[0])
+const saved = JSON.parse(gameReport(games, '2014')) as {
+  human: (typeof observations)[2014]
+  sessions: typeof games.sessions
+}
+assert.deepEqual(saved.human, observations[2014])
+assert.deepEqual(saved.sessions, games.sessions)
+assert.equal(games.summary.given.n, 1000)
+assert.equal(games.summary.sent.n, 5000)
+assert.equal(games.summary.contributed.n, 75000)
+let positive = 0
+for (const game of games.sessions) {
+  assert.notEqual(game.dictator.id, game.recipient.id)
+  assert.equal(game.dictator.payoff + game.recipient.payoff, 60000)
+  assert.equal(game.recipient.payoff, game.dictator.amount)
+  assert.equal(game.trust.length, 5)
+  for (const { sender, receiver } of game.trust) {
+    assert.notEqual(sender.id, receiver.id)
+    assert.equal(sender.id, game.trust[0].sender.id)
+    assert.equal(receiver.id, game.trust[0].receiver.id)
+    if (sender.amount > 0) positive++
+    assert(sender.amount >= 0 && sender.amount <= 3000)
+    assert(receiver.amount >= 0 && receiver.amount <= 3000 + 3 * sender.amount)
+    assert.equal(sender.payoff, 3000 - sender.amount + receiver.amount)
+    assert.equal(sender.payoff + receiver.payoff, 6000 + 2 * sender.amount)
+  }
+  assert.equal(game.publicGoods.length, 15)
+  for (const players of game.publicGoods) {
+    assert.equal(new Set(players.map((p) => p.id)).size, 5)
+    const pool = players.reduce((sum, p) => sum + p.amount, 0)
+    for (const player of players) {
+      assert(player.amount >= 0 && player.amount <= 1500)
+      assert.equal(player.payoff, 1500 - player.amount + (2 * pool) / 5)
+    }
+  }
+}
+assert.equal(games.summary.returned.n, positive)
+assert(games.summary.returned.bins[5] > 0)
+const none = runGames({ ...lab, sessions: 1, ethic: 'Self-interest', adherence: 100 })
+assert.equal(none.summary.returned.mean, null)
+assert.equal(none.summary.returned.n, 0)
+assert.equal(none.summary.contributed.mean, 0)
+const full = runGames({ ...lab, sessions: 1, adherence: 100 })
+assert.equal(full.summary.contributed.mean, 1)
+assert.equal(full.summary.given.mean, 0.5)
+assert.equal(distance(full.summary.given, none.summary.given), 1)
+assert.equal(distance(full.summary.returned, none.summary.returned), null)
+assert.equal(distance(full.summary.given, observations[2011].given), 1 - 45 / 160)
+assert.equal(full.sessions[0].trust[0].receiver.payoff, 6000)
+for (const sample of [observations[2011], observations[2014], games.summary]) {
+  for (const metric of Object.values(sample))
+    assert.equal(
+      metric.bins.reduce((a, b) => a + b, 0),
+      metric.n,
+    )
+}
+assert.equal(observations[2011].returned.n, 767)
+assert.equal(observations[2014].returned.n, 770)
+assert.equal((1500 * observations[2011].contributed.mean).toFixed(1), '689.4')
+assert.equal((1500 * observations[2014].contributed.mean).toFixed(1), '537.9')
+console.info({ lab, summary: games.summary })

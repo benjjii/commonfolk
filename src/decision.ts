@@ -31,6 +31,28 @@ export function offer(r: Rules, q: Request): number {
   }
 }
 
+export function socialFactors(
+  id: number,
+  tie: Pick<Bond, 'trust' | 'affection' | 'obligation'>,
+): Readonly<Record<string, number>> {
+  const agreeable = profiles[id].traits[3]
+  return {
+    'Starting tendency': 38,
+    Agreeableness: Math.round((agreeable - 50) * 0.42),
+    'Trust and affection': Math.round((tie.trust + tie.affection - 100) * 0.24),
+    'Sense of obligation': Math.round(tie.obligation * 0.31),
+  }
+}
+export function willingness(reasons: Readonly<Record<string, number>>): number {
+  return Math.min(
+    98,
+    Math.max(
+      2,
+      Object.values(reasons).reduce((s, n) => s + n, 0),
+    ),
+  )
+}
+
 export type Decision = Readonly<{
   before: Readonly<{
     cash: number
@@ -73,13 +95,10 @@ export function decide(
     sick,
   })
   const recalled = recall(donor.mind, tick, peer)
-  const [, , , agreeable, anxiety] = profile.traits
+  const [, , , , anxiety] = profile.traits
   const shortage = Math.max(0, 1 - donor.cash / profile.target)
   const reasons = {
-    'Starting tendency': 38,
-    Agreeableness: Math.round((agreeable - 50) * 0.42),
-    'Trust and affection': Math.round((tie.trust + tie.affection - 100) * 0.24),
-    'Sense of obligation': Math.round(tie.obligation * 0.31),
+    ...socialFactors(donor.id, tie),
     'Recalled experiences': recalled.reduce((n, m) => n + m.impact * (m.peer === peer ? 9 : 2), 0),
     Illness: sick ? 18 : 0,
     'Savings goal': -Math.round(
@@ -87,13 +106,7 @@ export function decide(
     ),
     'Personal health': -Math.round((100 - donor.health) * 0.12),
   }
-  const chance = Math.min(
-    98,
-    Math.max(
-      2,
-      Object.values(reasons).reduce((s, n) => s + n, 0),
-    ),
-  )
+  const chance = willingness(reasons)
   const ceiling = Math.min(need, r.gift, donor.cash)
   const personal = draw * 100 < chance ? ceiling : 0
   const usedRule = pick * 100 < r.adherence

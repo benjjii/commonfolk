@@ -1,0 +1,241 @@
+.validationTabs {
+  margin: 20px 0;
+  gap: 23px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.gameSetup .slider {
+  flex: 1.35;
+  align-self: center;
+}
+.gameSetup label:first-child {
+  flex: 1.55;
+  min-width: 182px;
+}
+.gameSetup .slider input[type='range'] {
+  display: block;
+  margin: 15px 0 0;
+}
+.scoreboard,
+.benchDetail {
+  font-variant-numeric: tabular-nums;
+  --human: #dbbd9f;
+}
+.scoreboard .scoreHeading {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.scoreboard .scoreHeading p,
+.benchDetail p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.studyChoice {
+  margin-left: auto;
+  gap: 2px;
+  background: #202021;
+  padding: 4px;
+  border-radius: 10px;
+}
+.studyChoice button {
+  color: #bbb;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 7px;
+}
+.studyChoice button[aria-pressed='true'] {
+  background: #414143;
+  color: #fff;
+}
+.scoreLine,
+.binRow {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 275px 1fr 80px 80px 92px;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  text-align: right;
+  padding: 15px 10px;
+}
+.scoreLine > span:first-child,
+.binRow > span:first-child {
+  text-align: left;
+}
+.scoreLine > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.scoreLine svg {
+  opacity: 0;
+}
+.scoreLine[aria-pressed='true'] svg,
+.scoreLine:hover svg {
+  opacity: 1;
+  color: var(--accent);
+}
+button.scoreLine {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+button.scoreLine[aria-pressed='true'],
+button.scoreLine:hover {
+  background: #ffffff09;
+}
+.comparisonBars {
+  display: grid;
+  gap: 4px;
+}
+.comparisonBars i {
+  height: 5px;
+  border-radius: 0 4px 4px 0;
+  background: var(--human);
+}
+.comparisonBars i + i {
+  background: var(--accent);
+}
+.scoreLine span:nth-child(3),
+.binRow span:nth-child(3) {
+  color: var(--human);
+}
+.scoreLine span:nth-child(4),
+.binRow span:nth-child(4) {
+  color: var(--accent);
+}
+.scoreboard .note,
+.benchDetail .note {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: #b7b6b6;
+}
+.benchDetail {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 32px;
+}
+.benchDetail > div {
+  min-width: 0;
+}
+.benchDetail > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 30px;
+}
+.benchDetail h3:first-child {
+  margin-top: 0;
+}
+.benchDetail table {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.benchDetail th,
+.benchDetail td {
+  padding: 7px 3px;
+}
+.binRow {
+  grid-template-columns: 98px 1fr 52px 52px;
+  font-size: 13px;
+  padding: 10px 0;
+}
+.benchKey {
+  font-size: 12px;
+  color: #c2c1bd;
+  font-weight: 560;
+  padding-bottom: 10px;
+}
+.binRow.benchKey {
+  margin-top: 10px;
+}
+.methods a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+.methods .row {
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.methods svg {
+  width: 14px;
+  height: 14px;
+}
+.methods summary {
+  font-size: 14px;
+  color: #efefed;
+}
+@media (max-width: 900px) {
+  .scoreLine {
+    grid-template-columns: 220px 1fr 58px 58px 80px;
+    font-size: 13px;
+  }
+  .benchDetail {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .benchDetail > div + div {
+    padding-left: 18px;
+  }
+  .binRow {
+    gap: 8px;
+  }
+  .scoreboard .scoreHeading > div:first-child {
+    flex-basis: 100%;
+  }
+  .studyChoice {
+    margin-left: 0;
+  }
+}
+@media (max-width: 740px) {
+  .gameSetup label,
+  .gameSetup label:first-child,
+  .gameSetup .slider {
+    flex: 1 0 45%;
+    min-width: 0;
+  }
+  .gameSetup select {
+    padding-left: 4px;
+    font-size: 13px;
+  }
+  .scoreLine {
+    grid-template-columns: 1fr 50px 50px 66px;
+    font-size: 12px;
+    gap: 6px;
+    padding: 10px 2px;
+  }
+  .scoreLine .comparisonBars,
+  .scoreLine.benchKey span:nth-child(2),
+  .scoreLine svg {
+    display: none;
+  }
+  .scoreLine[aria-pressed='true'] span:first-child {
+    color: var(--accent);
+  }
+  .benchDetail {
+    grid-template-columns: 1fr;
+  }
+  .benchDetail > div + div {
+    padding: 18px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: none;
+  }
+  .validationTabs {
+    font-size: 13px;
+    gap: 14px;
+  }
+  .studyChoice button {
+    padding: 7px;
+  }
+  .scoreboard .secondary {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .scoreboard .scoreHeading {
+    gap: 8px;
+  }
+  .binRow {
+    grid-template-columns: 85px 1fr 44px 44px;
+    font-size: 12px;
+  }
+}

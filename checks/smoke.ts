@@ -1,3 +1,5 @@
+import { learners } from '../src/baseline.ts'
+import fitted from '../src/fitted.json' with { type: 'json' }
 import { distance } from '../src/measures.ts'
 import { runGames } from '../src/games.ts'
 import observations from '../src/observations.json' with { type: 'json' }
@@ -86,7 +88,13 @@ for (const key of keys) {
   console.info({ key, summary })
 }
 
-const lab = { ethic: initial.ethic, seed: 42, adherence: 75, sessions: 1000 }
+const lab = {
+  engine: 'resident' as const,
+  ethic: initial.ethic,
+  seed: 42,
+  adherence: 75,
+  sessions: 1000,
+}
 const games = runGames(lab)
 assert.deepEqual(runGames({ ...lab, sessions: 2 }).sessions, games.sessions.slice(0, 2))
 assert.notDeepEqual(runGames({ ...lab, sessions: 1, seed: 43 }).sessions[0], games.sessions[0])
@@ -150,3 +158,41 @@ assert.equal(observations[2014].returned.n, 770)
 assert.equal((1500 * observations[2011].contributed.mean).toFixed(1), '689.4')
 assert.equal((1500 * observations[2014].contributed.mean).toFixed(1), '537.9')
 console.info({ lab, summary: games.summary })
+
+const human: Rules = { ...initial, baseline: 'human', adherence: 0 }
+assert(verify(human).every((check) => check.ok))
+const control = replay(human, 30 * count)
+const otherPolicy = replay({ ...human, ...preset('Self-interest') }, 30 * count)
+assert.deepEqual(control.town.people, otherPolicy.town.people)
+assert(control.town.totals.aid > 0)
+assert.deepEqual(run({ ...human, adherence: 100 }, 30), run({ ...initial, adherence: 100 }, 30))
+assert.equal(fitted.dictator.n, 93)
+const outcomes = new Set<number>()
+for (const engine of learners) {
+  for (const policy of Object.values(fitted.policies)) {
+    for (const probabilities of policy[engine]) {
+      assert.equal(probabilities.length, 5)
+      assert(probabilities.every((p) => p >= 0 && p <= 1))
+      assert(Math.abs(probabilities.reduce((a, b) => a + b, 0) - 1) < 1e-10)
+    }
+  }
+  const test = { ...lab, engine, adherence: 0, sessions: 100 }
+  const report = runGames(test)
+  assert.deepEqual(report.sessions, runGames({ ...test, ethic: 'Self-interest' }).sessions)
+  assert.deepEqual(runGames({ ...test, sessions: 1, adherence: 100 }).sessions, full.sessions)
+  assert(
+    report.sessions.some((game) =>
+      game.trust.some((t) => t.sender.amount === 0 && t.receiver.amount > 0),
+    ),
+  )
+  for (const game of report.sessions) {
+    for (const { sender, receiver } of game.trust) {
+      assert(sender.payoff >= 0 && receiver.payoff >= 0)
+      assert.equal(sender.payoff + receiver.payoff, 6000 + 2 * sender.amount)
+    }
+  }
+  assert(report.summary.sent.mean !== null)
+  outcomes.add(report.summary.sent.mean)
+}
+assert.equal(outcomes.size, learners.length)
+console.info({ models: learners, tests: fitted.scores.length, controlAid: control.town.totals.aid })

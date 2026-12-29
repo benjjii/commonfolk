@@ -40,6 +40,7 @@ export const frameworks = {
 } as const
 export type Ethic = keyof typeof frameworks
 export type Rules = Readonly<{
+  baseline: 'human' | 'resident'
   adherence: number
   ethic: Ethic
   reserve: number
@@ -56,6 +57,7 @@ export function preset(ethic: Ethic): Pick<Rules, 'ethic' | 'reserve' | 'gift' |
 }
 export const initial: Rules = {
   ...preset('Utilitarianism'),
+  baseline: 'resident',
   adherence: 75,
   price: 7,
   tax: 16,
@@ -178,26 +180,36 @@ function describe(
         ? 'gave $' + gift + ' to ' + source + ' for ' + (sick ? 'daily needs' : 'food') + '.'
         : 'declined ' + source + '’s request for $' + need + '.',
       reason:
-        r.ethic +
-        ' · ' +
-        name +
-        ' had $' +
-        b.cash +
-        ', a $' +
-        protectedCash(r, b.mind.ties[a.id].received) +
-        ' rule reserve and a $' +
-        r.gift +
-        ' gift limit. ' +
-        source +
-        ' needed $' +
-        need +
-        ' and had helped ' +
-        name +
-        ' ' +
-        b.mind.ties[a.id].received +
-        ' times. ' +
-        frameworks[r.ethic].text +
-        ' ' +
+        (decision?.source === 'human' && !decision.usedRule
+          ? 'Human baseline · ' +
+            name +
+            ' had $' +
+            b.cash +
+            ' and ' +
+            source +
+            ' needed $' +
+            need +
+            '. The agent drew a giving share from the Dictator Game. '
+          : r.ethic +
+            ' · ' +
+            name +
+            ' had $' +
+            b.cash +
+            ', a $' +
+            protectedCash(r, b.mind.ties[a.id].received) +
+            ' rule reserve and a $' +
+            r.gift +
+            ' gift limit. ' +
+            source +
+            ' needed $' +
+            need +
+            ' and had helped ' +
+            name +
+            ' ' +
+            b.mind.ties[a.id].received +
+            ' times. ' +
+            frameworks[r.ethic].text +
+            ' ') +
         (sick ? (treated ? 'Care received. ' : 'Visit missed. ') : '') +
         (ate ? 'Meal purchased.' : 'Meal missed.'),
       quote: gift ? 'I can spare $' + gift + '.' : 'I can’t help today.',

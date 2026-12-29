@@ -63,7 +63,9 @@ function Overview({ p, rules }: { p: Person; rules: Rules }): ReactElement {
           <p>
             {rules.adherence === 100
               ? 'Every assistance request follows the town rule.'
-              : 'On other requests, a resident weighs personal needs, the relationship and up to three memories.'}
+              : rules.baseline === 'human'
+                ? 'Other requests draw a share from the human giving data. All twelve residents share this distribution.'
+                : 'On other requests, a resident weighs personal needs, the relationship and up to three memories.'}
           </p>
         </div>
       </div>
@@ -257,13 +259,23 @@ export function DecisionTrace({ d }: { d: Decision }): ReactElement {
       <p>
         {d.usedRule
           ? 'Followed the town rule.'
-          : 'Used personal judgment. ' +
+          : (d.source === 'human'
+              ? 'Used the human giving baseline. '
+              : 'Used personal judgment. ') +
             (d.actual === d.prescribed
               ? 'The amount matched the rule.'
               : 'The amount differed from the rule.')}{' '}
         The adherence draw was {(d.pick * 100).toFixed(1)} against a threshold of {d.adherence}.
       </p>
-      {!d.usedRule && (
+      {!d.usedRule && d.source === 'human' && (
+        <p>
+          The draw of {(100 * d.draw).toFixed(1)}% selected a giving share of{' '}
+          {(100 * d.share).toFixed(1)}% of ${d.before.cash}. The gift is rounded to whole dollars
+          and capped at the request. The rule’s reserve and gift cap apply only when the rule is
+          chosen.
+        </p>
+      )}
+      {!d.usedRule && d.source === 'resident' && (
         <>
           <p>
             With ${d.ceiling} available to give, the modeled willingness to help was {d.chance}%.

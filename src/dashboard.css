@@ -1,0 +1,289 @@
+.lab {
+  font-variant-numeric: tabular-nums;
+}
+.labIntro,
+.labTop,
+.labTry,
+.labTry > div + div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.labIntro {
+  margin: 30px 0 23px;
+}
+.labIntro > div {
+  max-width: 680px;
+}
+.lab p {
+  margin: 7px 0 0;
+}
+.lab button {
+  flex-shrink: 0;
+}
+.lab .labTop select,
+.labTry select {
+  width: auto;
+  margin: 0;
+}
+.lab .labScores {
+  padding-bottom: 20px;
+}
+.labTop p,
+.lab p.labCaption,
+.labSources p {
+  font-size: 13px;
+}
+.studyRow {
+  display: grid;
+  grid-template-columns: 2.2fr 0.85fr repeat(4, 1fr);
+  gap: 7px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+  font-size: 14px;
+}
+.studyRow b {
+  font-weight: 550;
+}
+.studyRow small {
+  display: block;
+  color: #bcbab6;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.studyRow span {
+  text-align: right;
+  padding: 6px 9px;
+}
+.studyRow span:nth-child(2),
+.studyRow span:nth-child(3) {
+  color: #c3c1bc;
+}
+.studyRow.scoreLabels {
+  font-size: 12px;
+  color: #c3c1bc;
+  padding: 20px 0 7px;
+}
+.scoreLabels span:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.labCaption b,
+.studyRow span.lowest {
+  color: #b5d7c6;
+  font-weight: 580;
+}
+.studyRow span.lowest {
+  background: #a8d5ba14;
+  border-radius: 7px;
+}
+.lab p.labCaption {
+  margin-top: 16px;
+}
+.labTry > div + div {
+  gap: 10px;
+}
+.labTry > div:first-child {
+  max-width: 500px;
+}
+.labGiving p {
+  margin: 12px 0 18px;
+}
+.labGiving small {
+  color: #bbb;
+  margin: 12px;
+  display: inline-block;
+}
+.givingBar {
+  display: grid;
+  grid-template-columns: 165px 1fr 55px;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.givingBar > span + span {
+  height: 7px;
+  background: #ffffff0d;
+  border-radius: 5px;
+}
+.givingBar i {
+  background: var(--accent);
+  height: 100%;
+  display: block;
+  border-radius: 5px;
+}
+.givingBar + .givingBar i {
+  background: #dbbd9f;
+}
+.givingBar b {
+  text-align: right;
+}
+.labSources > div {
+  margin-top: 20px;
+  line-height: 1.4;
+}
+.labSources a {
+  font-size: 14px;
+}
+.labSources svg {
+  vertical-align: middle;
+}
+.labSources p {
+  margin: 4px 0;
+}
+.validation .gameSetup {
+  display: grid;
+  grid-template-columns: 1.35fr 1.25fr 1fr 0.8fr;
+  align-items: end;
+}
+.validation .gameSetup label {
+  min-width: 0;
+}
+.validation .gameSetup .modelChoice {
+  grid-column: span 2;
+}
+.validation .gameSetup button {
+  grid-column: span 2;
+}
+@media (max-width: 900px) {
+  .labTry,
+  .labIntro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .validation .gameSetup {
+    grid-template-columns: 1fr 1fr;
+  }
+  .validation .gameSetup label:first-child {
+    min-width: 0;
+  }
+  .studyRow {
+    gap: 2px;
+  }
+  .studyRow span {
+    padding: 6px 4px;
+  }
+}
+@media (max-width: 740px) {
+  .lab .labTop,
+  .labTry > div + div {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+  .labIntro h2,
+  .lab h2 {
+    font-size: 19px;
+  }
+  .labIntro {
+    margin: 21px 0;
+  }
+  .validationTabs {
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
+  .validationTabs button {
+    font-size: 12px;
+  }
+  .studyRow {
+    grid-template-columns: repeat(4, 1fr);
+    font-size: 13px;
+    padding: 13px 0 10px;
+    gap: 5px 1px;
+  }
+  .studyRow > div {
+    grid-column: span 3;
+  }
+  .studyRow > span:nth-child(2) {
+    font-size: 11px;
+    padding-right: 0;
+  }
+  .studyRow:not(.scoreLabels) > span:nth-child(2)::after {
+    content: ' choices';
+    display: block;
+  }
+  .studyRow > span:nth-child(n + 3) {
+    text-align: center;
+    padding: 5px 0;
+  }
+  .studyRow.scoreLabels {
+    font-size: 11px;
+  }
+  .scoreLabels span:nth-child(-n + 2) {
+    display: none;
+  }
+  .studyRow small {
+    margin-top: 3px;
+  }
+  .givingBar {
+    grid-template-columns: 127px 1fr 45px;
+    font-size: 12px;
+  }
+  .labGiving small {
+    margin: 10px 0 0;
+  }
+  .validation .gameSetup {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.predict {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 34px;
+  align-items: center;
+}
+.predict p select {
+  display: inline-block;
+  width: auto;
+  padding: 4px 5px;
+  margin: 0 2px;
+  color: #fff;
+}
+.predict select {
+  max-width: 250px;
+  margin-top: 14px;
+}
+.predict .givingBar {
+  grid-template-columns: 105px 1fr 50px;
+  margin: 13px 0 0;
+}
+.predict .givingBar i {
+  background: var(--accent);
+  transition: width 0.18s ease;
+}
+.predict div[aria-live] > span {
+  font-size: 13px;
+  color: #c3c1bc;
+}
+.labTry > div + div > span {
+  font-size: 14px;
+  color: var(--accent);
+}
+.validation .validationTabs {
+  flex-wrap: nowrap;
+}
+@media (max-width: 740px) {
+  .predict {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .predict select {
+    max-width: none;
+  }
+  .validation .validationTabs {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .validation .validationTabs button {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 540px) {
+  .validation .validationTabs button {
+    flex: 1;
+  }
+}

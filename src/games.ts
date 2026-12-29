@@ -1,9 +1,13 @@
+import { band, compare, noFeedback, sampleShare, startBand, type Engine } from './baseline.ts'
+import type { Metric } from './measures.ts'
 import { socialFactors, willingness } from './decision.ts'
 import { count, random, type Ethic, type Rules } from './model.ts'
 import { returns, summarize, type Summary } from './measures.ts'
 
-export type Plan = Pick<Rules, 'ethic' | 'seed' | 'adherence'> & Readonly<{ sessions: number }>
-type Choice = Readonly<{ id: number; amount: number; basis: 'rule' | 'personal'; payoff: number }>
+export type Plan = Pick<Rules, 'ethic' | 'seed' | 'adherence'> &
+  Readonly<{ sessions: number; engine: Engine }>
+type Choice = Readonly<{ id: number; amount: number; basis: 'rule' | Engine; payoff: number }>
+type Context = Readonly<{ role: Metric; budget: number; previous: number; signal: number }>
 type TrustRound = Readonly<{ sender: Choice; receiver: Choice }>
 type Session = Readonly<{
   dictator: Choice
@@ -41,22 +45,39 @@ function session(plan: Plan, index: number): Session {
     limit: number,
     trust: number,
     obligation: number,
+    context: Context,
   ): Omit<Choice, 'payoff'> {
     if (draw(channel) * 100 < plan.adherence) return { id, amount: prescribed, basis: 'rule' }
+    if (plan.engine !== 'resident') {
+      const { role, previous, signal, budget } = context
+      const share = sampleShare(plan.engine, role, previous, signal, draw(channel + 1))
+      return { id, amount: Math.round(share * budget), basis: plan.engine }
+    }
     const chance = willingness(socialFactors(id, { trust, affection: 50, obligation }))
     const amount = draw(channel + 1) * 100 < chance ? Math.ceil(draw(channel + 2) * limit) : 0
-    return { id, amount, basis: 'personal' }
+    return { id, amount, basis: 'resident' }
   }
 
   const [giver, recipient] = group(0, 2)
-  const gift = decide(giver, 10, policy.gift, 60000, 50, 0)
+  const gift = decide(giver, 10, policy.gift, 60000, 50, 0, {
+    role: 'given',
+    previous: startBand,
+    signal: noFeedback,
+    budget: 60000,
+  })
 
   const [sender, receiver] = group(2, 2)
   const trust: TrustRound[] = []
   let confidence = 50
   for (let round = 0; round < 5; round++) {
     const channel = 20 + round * 6
-    const send = decide(sender, channel, policy.send, 3000, confidence, 0)
+    const last = trust.at(-1)
+    const send = decide(sender, channel, policy.send, 3000, confidence, 0, {
+      role: 'sent',
+      previous: last ? band(last.sender.amount / 3000) : startBand,
+      signal: last ? compare(last.receiver.amount - last.sender.amount) : noFeedback,
+      budget: 3000,
+    })
     const s = send.amount
     // Equal final payoffs require a return of 2s. The personal cap adds up to s from the receiver's stake.
     const back = decide(
@@ -66,6 +87,12 @@ function session(plan: Plan, index: number): Session {
       4 * s,
       50,
       (100 * s) / 3000,
+      {
+        role: 'returned',
+        previous: last ? band(last.receiver.amount / (3000 + 3 * last.sender.amount)) : startBand,
+        signal: band(s / 3000),
+        budget: 3000 + 3 * s,
+      },
     )
     trust.push({
       sender: { ...send, payoff: 3000 - s + back.amount },
@@ -78,8 +105,18 @@ function session(plan: Plan, index: number): Session {
   const publicGoods: Choice[][] = []
   let trustInGroup = players.map(() => 50)
   for (let round = 0; round < 15; round++) {
+    const prior = publicGoods.at(-1)
+    const previousPool = prior?.reduce((sum, c) => sum + c.amount, 0)
     const contributions = players.map((id, i) =>
-      decide(id, 50 + round * 15 + i * 3, policy.contribute, 1500, trustInGroup[i], 0),
+      decide(id, 50 + round * 15 + i * 3, policy.contribute, 1500, trustInGroup[i], 0, {
+        role: 'contributed',
+        previous: prior ? band(prior[i].amount / 1500) : startBand,
+        signal:
+          prior && previousPool !== undefined
+            ? compare(previousPool - 5 * prior[i].amount)
+            : noFeedback,
+        budget: 1500,
+      }),
     )
     const pot = contributions.reduce((sum, c) => sum + c.amount, 0)
     publicGoods.push(contributions.map((c) => ({ ...c, payoff: 1500 - c.amount + (2 * pot) / 5 })))

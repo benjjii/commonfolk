@@ -1,3 +1,4 @@
+import { titles } from './baseline'
 import { useState, type ReactElement } from 'react'
 import { ArrowRight, Download, ExternalLink } from 'lucide-react'
 import { download, gameReport, paper, data, bins } from './export'
@@ -91,7 +92,7 @@ function Example({ report, metric }: { report: Report; metric: Metric }): ReactE
         <p>
           {names[dictator.id]} gave {names[recipient.id]} {money(recipient.payoff)} and kept{' '}
           {money(dictator.payoff)}. The choice followed{' '}
-          {dictator.basis === 'rule' ? 'the rule' : 'personal judgment'}.
+          {dictator.basis === 'rule' ? 'the rule' : titles[dictator.basis].toLowerCase()}.
         </p>
       </>
     )
@@ -182,11 +183,13 @@ export function Benchmark({ report }: { report: Report }): ReactElement {
         <div className="row scoreHeading">
           <div aria-live="polite">
             <h2>
-              {plan.ethic} · {plan.adherence}% adherence
+              {plan.adherence === 0 ? titles[plan.engine] : plan.ethic} · {plan.adherence}%
+              adherence
             </h2>
             <p>
               {money(plan.sessions)} {plan.sessions === 1 ? 'session' : 'sessions'} per game · Seed{' '}
-              {plan.seed}
+              {plan.seed}{' '}
+              {plan.adherence > 0 && plan.adherence < 100 && ' · ' + titles[plan.engine]}
             </p>
           </div>
           <div className="row studyChoice">
@@ -226,8 +229,11 @@ export function Benchmark({ report }: { report: Report }): ReactElement {
           </button>
         ))}
         <p className="note">
-          Gap = agent minus human in percentage points. Select a row to see the distribution and an
-          example.
+          Gap = agent minus human in percentage points. Select a row to inspect its distribution.
+          {plan.engine !== 'resident' &&
+            (year === '2011'
+              ? ' The 2011 data were used for training.'
+              : ' This comparison includes repeat participants. The dashboard tests first-time participants only.')}
         </p>
       </section>
       <section className="card benchDetail">
@@ -283,17 +289,28 @@ export function Benchmark({ report }: { report: Report }): ReactElement {
             {money(policy.contribute)} COP. These are illustrative interpretations. The town’s gift
             limits, savings, health and past favors do not carry over.
           </p>
-          <p>
-            Personal choices use the town’s willingness formula for agreeableness, trust and
-            obligation. Trust starts at 50 out of 100. It tracks the last repayment relative to the
-            amount sent or the other four players’ previous average contribution share. A larger
-            transfer increases the receiver’s obligation.
-          </p>
-          <p>
-            Willing players choose a random whole peso amount up to their stake. Receivers choose up
-            to four times the transfer, so they can use part of their own stake but return nothing
-            after a zero transfer. The agents never see the benchmark data.
-          </p>
+          {plan.engine === 'resident' ? (
+            <>
+              <p>
+                Personal choices use the town’s willingness formula for agreeableness, trust and
+                obligation. Trust starts at 50 out of 100. It tracks the last repayment relative to
+                the amount sent or the other four players’ previous average contribution share. A
+                larger transfer increases the receiver’s obligation.
+              </p>
+              <p>
+                Willing players choose a random whole peso amount up to their stake. Receivers
+                choose up to four times the transfer, so they can use part of their own stake but
+                return nothing after a zero transfer.
+              </p>
+            </>
+          ) : (
+            <p>
+              For other choices the selected model predicts probabilities for five spending bands.
+              We sample a band and use its training mean, rounded to pesos. Receivers can draw on
+              their whole balance. All models share the one-shot giving distribution. The 2011 data
+              helped fit the models. The 2014 comparison here includes returning participants.
+            </p>
+          )}
         </details>
       </section>
     </>

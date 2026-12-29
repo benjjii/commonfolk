@@ -1,3 +1,4 @@
+import { givingShare } from './baseline.ts'
 import { profiles, recall, type Bond, type Episode } from './mind.ts'
 import type { Person, Rules } from './model.ts'
 
@@ -53,47 +54,34 @@ export function willingness(reasons: Readonly<Record<string, number>>): number {
   )
 }
 
-export type Decision = Readonly<{
-  before: Readonly<{
-    cash: number
-    health: number
-    trust: number
-    relationship: Bond
-    illness: boolean
-  }>
-  prescribed: number
-  actual: number
-  personal: number
-  usedRule: boolean
-  chance: number
-  draw: number
-  adherence: number
-  pick: number
-  need: number
-  ceiling: number
-  reasons: Readonly<Record<string, number>>
-  recalled: readonly Episode[]
-}>
-/** The rule and the personal response see the same pre-transfer balance and request. */
-export function decide(
+type Response = Readonly<{ ceiling: number; personal: number; recalled: readonly Episode[] }> &
+  (
+    | Readonly<{ source: 'human'; share: number }>
+    | Readonly<{ source: 'resident'; chance: number; reasons: Readonly<Record<string, number>> }>
+  )
+
+function response(
   r: Rules,
   donor: Person,
   peer: number,
   tick: number,
   need: number,
   sick: boolean,
-  pick: number,
   draw: number,
-): Decision {
+): Response {
+  if (r.baseline === 'human') {
+    const share = givingShare(draw)
+    const ceiling = Math.min(need, donor.cash)
+    return {
+      source: 'human',
+      share,
+      ceiling,
+      personal: Math.min(ceiling, Math.round(share * donor.cash)),
+      recalled: [],
+    }
+  }
   const profile = profiles[donor.id]
   const tie = donor.mind.ties[peer]
-  const prescribed = offer(r, {
-    cash: donor.cash,
-    trust: donor.trust,
-    favors: tie.received,
-    need,
-    sick,
-  })
   const recalled = recall(donor.mind, tick, peer)
   const [, , , , anxiety] = profile.traits
   const shortage = Math.max(0, 1 - donor.cash / profile.target)
@@ -106,9 +94,56 @@ export function decide(
     ),
     'Personal health': -Math.round((100 - donor.health) * 0.12),
   }
+
   const chance = willingness(reasons)
   const ceiling = Math.min(need, r.gift, donor.cash)
-  const personal = draw * 100 < chance ? ceiling : 0
+  return {
+    source: 'resident',
+    chance,
+    reasons,
+    ceiling,
+    personal: draw * 100 < chance ? ceiling : 0,
+    recalled,
+  }
+}
+
+export type Decision = Response &
+  Readonly<{
+    before: Readonly<{
+      cash: number
+      health: number
+      trust: number
+      relationship: Bond
+      illness: boolean
+    }>
+    prescribed: number
+    actual: number
+    usedRule: boolean
+    draw: number
+    adherence: number
+    pick: number
+    need: number
+  }>
+/** The rule and the personal response see the same pre-transfer balance and request. */
+export function decide(
+  r: Rules,
+  donor: Person,
+  peer: number,
+  tick: number,
+  need: number,
+  sick: boolean,
+  pick: number,
+  draw: number,
+): Decision {
+  const tie = donor.mind.ties[peer]
+  const prescribed = offer(r, {
+    cash: donor.cash,
+    trust: donor.trust,
+    favors: tie.received,
+    need,
+    sick,
+  })
+  const baseline = response(r, donor, peer, tick, need, sick, draw)
   const usedRule = pick * 100 < r.adherence
   return {
     before: {
@@ -119,16 +154,12 @@ export function decide(
       illness: sick,
     },
     prescribed,
-    personal,
-    actual: usedRule ? prescribed : personal,
+    ...baseline,
+    actual: usedRule ? prescribed : baseline.personal,
     usedRule,
-    chance,
     draw,
     pick,
     need,
     adherence: r.adherence,
-    ceiling,
-    reasons,
-    recalled,
   }
 }

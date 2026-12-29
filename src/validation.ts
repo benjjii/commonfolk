@@ -26,7 +26,11 @@ export function verify(r: Rules): Result[] {
       const d = story.decision
       if (d) {
         events++
-        valid &&= d.actual >= 0 && d.actual <= d.need && d.actual <= r.gift
+        valid &&=
+          d.actual >= 0 &&
+          d.actual <= d.need &&
+          d.actual <= d.before.cash &&
+          ((!d.usedRule && d.source === 'human') || d.actual <= r.gift)
         exact &&=
           d.usedRule === (town === world) && d.actual === (d.usedRule ? d.prescribed : d.personal)
         memory &&= d.recalled.length <= 3 && d.recalled.every((m) => m.tick < story.tick)
@@ -54,12 +58,12 @@ export function verify(r: Rules): Result[] {
         personal.totals.personalChoices === personal.totals.requests &&
         world.totals.requests > 0 &&
         personal.totals.requests > 0,
-      detail: '100% always uses the rule. 0% always uses personal judgment.',
+      detail: '100% always uses the rule. 0% always uses the selected baseline.',
     },
     {
       name: 'Gift limits',
       ok: valid && events > 0,
-      detail: events + ' requests checked against the shortfall and gift cap.',
+      detail: events + ' requests checked against cash, shortfall and applicable gift limits.',
     },
     {
       name: 'Money balance',

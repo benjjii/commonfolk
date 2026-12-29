@@ -303,7 +303,9 @@ function App(): ReactElement {
               </select>
             </label>
             <button className="adherence" title="Edit adherence" onClick={() => open('rules')}>
-              {r.adherence}% adherence
+              {r.adherence === 0 && r.baseline === 'human'
+                ? 'Human baseline'
+                : r.adherence + '% adherence'}
             </button>
           </div>
           <aside className="glass pulse">
@@ -382,7 +384,7 @@ function App(): ReactElement {
           <Experiments rules={r} load={reset} busy={setBatch} />
         </div>
         <div hidden={page !== 'Validation'}>
-          <Validation key={JSON.stringify(r)} rules={r} />
+          <Validation key={JSON.stringify(r)} rules={r} save={reset} />
         </div>
       </main>
       {modal !== null && (
@@ -469,7 +471,7 @@ function App(): ReactElement {
                   </b>
                 </span>
                 <span>
-                  Personal choices <b>{v.personalChoices}</b>
+                  Baseline choices <b>{v.personalChoices}</b>
                 </span>
                 <span>
                   Changed gifts <b>{v.deviations}</b>

@@ -1,3 +1,5 @@
+import { Dashboard } from './Dashboard'
+import { titles, learners, type Engine, type Learner } from './baseline'
 import { Benchmark } from './Benchmark'
 import { runGames, type Report } from './games'
 import { download } from './export'
@@ -25,6 +27,29 @@ function Framework({ rules: r, save }: Editor): ReactElement {
     </label>
   )
 }
+function Baseline({ rules, save }: Editor): ReactElement {
+  return (
+    <>
+      <label>
+        When the rule is not followed
+        <select
+          value={rules.baseline}
+          onChange={(e) => save({ ...rules, baseline: e.target.value as Rules['baseline'] })}
+        >
+          <option value="resident">Resident judgment</option>
+          <option value="human">Human baseline · giving</option>
+        </select>
+      </label>
+      {rules.baseline === 'human' && (
+        <p className="explain">
+          The human baseline draws a share of the donor’s cash from anonymous giving data, capped at
+          the shortfall. The reserve and gift limit apply only to rule decisions. Set adherence to
+          0% for a control.
+        </p>
+      )}
+    </>
+  )
+}
 function Policy({ rules: r, save }: Editor): ReactElement {
   const fields = [
     ['reserve', 'Savings reserve', 0, 30],
@@ -37,6 +62,7 @@ function Policy({ rules: r, save }: Editor): ReactElement {
     <>
       <Framework rules={r} save={save} />
       <p className="explain">{frameworks[r.ethic].text}</p>
+      <Baseline rules={r} save={save} />
       <label>
         Healthcare
         <select
@@ -118,8 +144,7 @@ export function RulesEditor({
       <Policy rules={draft} save={edit} />
       <Adherence rules={draft} save={edit} />
       <p className="explain">
-        At 100% every request follows the rule. At lower values, some requests use personal
-        judgment.
+        At 100% every request follows the rule. Other choices use the selected baseline.
       </p>
       <Seed rules={draft} save={edit} />
       <p>Applying rules clears this run and pauses at Day 1.</p>
@@ -163,6 +188,13 @@ function Results({
         {plan.n.toLocaleString()} matched pairs · {plan.days} days each · Seeds {plan.a.seed}–
         {plan.a.seed + rows.length - 1}
       </p>
+      {(['a', 'b'] as const).map((k) => (
+        <p key={k} className="explain">
+          {k.toUpperCase()} ·{' '}
+          {plan[k].baseline === 'human' ? 'Human baseline' : 'Resident judgment'} · {plan[k].ethic}{' '}
+          at {plan[k].adherence}%
+        </p>
+      ))}
       <div className="overflow">
         <table>
           <thead>
@@ -268,8 +300,8 @@ export function Experiments({
     <div className="research">
       <h1>Experiments</h1>
       <p>
-        Each pair starts with the same twelve minds and random draws. Change adherence to test what
-        happens when residents sometimes use personal judgment.
+        Each pair starts with the same twelve minds and random draws. Change adherence to test how
+        often the rule overrides the baseline.
       </p>
       <form
         onSubmit={(e) => {
@@ -298,6 +330,17 @@ export function Experiments({
           >
             {separate ? 'Link rules for adherence test' : 'Edit scenarios separately'}
           </button>
+          <button
+            className="secondary sync"
+            type="button"
+            onClick={() => {
+              split(true)
+              const a: Rules = { ...rules, baseline: 'human', adherence: 0 }
+              update({ ...plan, a, b: { ...a, adherence: 100 } })
+            }}
+          >
+            Human baseline vs. rule
+          </button>
           {separate ? (
             <div className="columns">
               {(['a', 'b'] as const).map((k) => (
@@ -325,12 +368,12 @@ export function Experiments({
                 </div>
                 <div className="barLabel">100% rule</div>
                 <h2>B · Imperfect adherence</h2>
-                <p>Each request gets a fresh draw. Personal choices can agree with the rule.</p>
+                <p>Each request gets a fresh draw. A baseline choice can agree with the rule.</p>
                 <div className="bar">
                   <i style={{ width: plan.b.adherence + '%' }} />
                 </div>
                 <div className="barLabel">
-                  {plan.b.adherence}% rule <span>{100 - plan.b.adherence}% personal</span>
+                  {plan.b.adherence}% rule <span>{100 - plan.b.adherence}% baseline</span>
                 </div>
                 <Adherence rules={plan.b} save={(b) => update({ ...plan, b })} />
                 <p>
@@ -386,13 +429,17 @@ const questions: readonly Request[] = [
   { cash: 10, need: 9, sick: true, trust: 60, favors: 1 },
   { cash: 32, need: 15, sick: true, trust: 60, favors: 0 },
 ]
-export function Validation({ rules }: Pick<Editor, 'rules'>): ReactElement {
-  const [view, show] = useState('Behavioral games')
+export function Validation({ rules, save }: Editor): ReactElement {
+  const [view, show] = useState('Human baseline')
+  const [trial, startTrial] = useState<{ engine: Learner; run: number }>({
+    engine: 'conditional',
+    run: 0,
+  })
   return (
     <div className="research validation">
       <h1>Validation</h1>
       <div className="row tabs validationTabs">
-        {['Behavioral games', 'Model checks & survey'].map((label) => (
+        {['Human baseline', 'Behavioral games', 'Model checks & survey'].map((label) => (
           <button
             key={label}
             className={view === label ? 'on' : ''}
@@ -403,22 +450,36 @@ export function Validation({ rules }: Pick<Editor, 'rules'>): ReactElement {
           </button>
         ))}
       </div>
-      <div hidden={view !== 'Behavioral games'}>
-        <Games rules={rules} />
+      <div hidden={view !== 'Human baseline'}>
+        <Dashboard
+          watch={() => save({ ...rules, baseline: 'human', adherence: 0 })}
+          tryModel={(engine) => {
+            startTrial({ engine, run: trial.run + 1 })
+            show('Behavioral games')
+            window.scrollTo(0, 0)
+          }}
+        />
       </div>
-      <div hidden={view === 'Behavioral games'}>
+      <div hidden={view !== 'Behavioral games'}>
+        <Games key={trial.run} rules={rules} model={trial.engine} />
+      </div>
+      <div hidden={view !== 'Model checks & survey'}>
         <Checks rules={rules} />
       </div>
     </div>
   )
 }
 
-function Games({ rules }: Pick<Editor, 'rules'>): ReactElement {
-  const [draft, edit] = useState(rules)
+function Games({ rules, model }: Pick<Editor, 'rules'> & { model: Learner }): ReactElement {
+  const [draft, edit] = useState<Rules>({ ...rules, adherence: 0 })
+  const [engine, choose] = useState<Engine>(model)
   const [sessions, setSessions] = useState(100)
   const { ethic, adherence, seed } = draft
-  const [report, setReport] = useState<Report>(() => runGames({ ethic, adherence, seed, sessions }))
+  const [report, setReport] = useState<Report>(() =>
+    runGames({ ethic, adherence, seed, sessions, engine }),
+  )
   const changed =
+    report.plan.engine !== engine ||
     report.plan.ethic !== ethic ||
     report.plan.adherence !== adherence ||
     report.plan.seed !== seed ||
@@ -433,7 +494,7 @@ function Games({ rules }: Pick<Editor, 'rules'>): ReactElement {
         className="settings gameSetup"
         onSubmit={(e) => {
           e.preventDefault()
-          setReport(runGames({ ethic, adherence, seed, sessions }))
+          setReport(runGames({ ethic, adherence, seed, sessions, engine }))
         }}
       >
         <Framework rules={draft} save={edit} />
@@ -449,6 +510,16 @@ function Games({ rules }: Pick<Editor, 'rules'>): ReactElement {
             value={Number.isNaN(sessions) ? '' : sessions}
             onChange={(e) => setSessions(e.target.valueAsNumber)}
           />
+        </label>
+        <label className="modelChoice">
+          Baseline decision model
+          <select value={engine} onChange={(e) => choose(e.target.value as Engine)}>
+            {[...learners, 'resident' as const].map((m) => (
+              <option key={m} value={m}>
+                {titles[m]}
+              </option>
+            ))}
+          </select>
         </label>
         <button className="primary">
           <Play /> Run games
@@ -583,19 +654,27 @@ export function Guide(): ReactElement {
         Prices and wages are external, occupations are illustrative and walking distances do not
         affect decisions.
       </p>
-      <h3>Rule or personal judgment</h3>
+      <h3>Human baseline</h3>
       <p>
-        The adherence slider sets the probability of following the prescribed gift. Otherwise, a
-        second draw uses a hand-written willingness score. Agreeableness, the relationship, recent
-        experiences, illness and obligations can increase it. Savings pressure, conscientiousness,
-        anxiety and household needs can lower it. The personal gift is zero or the smallest of cash,
-        need and the gift limit. A personal choice may match the rule.
+        In Validation, three models predict economic game choices from observed histories. For town
+        requests they share one giving distribution. At 0% adherence a donor draws a spending band
+        and uses its mean share of cash, rounded and capped at the shortfall. This is an
+        experimental transfer from anonymous gifts to neighbors. The model does not estimate
+        individual personality effects.
+      </p>
+      <h3>Resident judgment</h3>
+      <p>
+        The adherence slider sets the probability of following the prescribed gift. With resident
+        judgment selected, other decisions use a hand-written willingness score. Agreeableness, the
+        relationship, recent experiences, illness and obligations can increase it. Savings pressure,
+        conscientiousness, anxiety and household needs can lower it. The personal gift is zero or
+        the smallest of cash, need and the gift limit. A personal choice may match the rule.
       </p>
       <p>
         These are fictional profiles and assumed weights. Age, occupation and years in town describe
         the person. Tenure informs initial familiarity. A savings target affects choices but doesn’t
-        automatically spend funds. Chance varies by seed and is repeatable for replay. No API calls
-        or training are required.
+        automatically spend funds. Chance varies by seed and is repeatable for replay. The fitted
+        models run locally without API calls.
       </p>
       <h3>Research behind the design</h3>
       <p>
